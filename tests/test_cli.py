@@ -190,6 +190,38 @@ def test_history_search_and_clear(tmp_path, capsys):
     assert "No history yet" in capsys.readouterr().out
 
 
+# --- your-ip DNS fallback ---------------------------------------------------
+
+def test_get_my_ip_falls_back_to_dns(monkeypatch):
+    """When HTTP (ipify) is blocked, public IP must resolve via DNS TXT."""
+    import requests as req
+
+    from spectertrace import runners
+
+    def _blocked(url, timeout=None, **kwargs):
+        raise req.ConnectionError("http blocked")
+
+    monkeypatch.setattr(runners.requests, "get", _blocked)
+    monkeypatch.setattr(runners, "_dns_public_ip", lambda timeout=None: "203.0.113.7")
+    assert runners.get_my_ip() == "203.0.113.7"
+
+
+def test_get_my_ip_raises_when_both_sources_fail(monkeypatch):
+    import pytest as _pytest
+    import requests as req
+
+    from spectertrace import runners
+    from spectertrace.errors import TrackerError
+
+    def _blocked(url, timeout=None, **kwargs):
+        raise req.ConnectionError("http blocked")
+
+    monkeypatch.setattr(runners.requests, "get", _blocked)
+    monkeypatch.setattr(runners, "_dns_public_ip", lambda timeout=None: None)
+    with _pytest.raises(TrackerError):
+        runners.get_my_ip()
+
+
 # --- pdf / gui / serve flags ------------------------------------------------
 
 def test_pdf_flag_creates_pdf_and_json(tmp_path):

@@ -155,15 +155,46 @@ def run_email(
     return data
 
 
+def _dns_public_ip(timeout: float | None = None) -> str | None:
+    """Fallback public-IP discovery via DNS TXT (works when HTTP is blocked)."""
+    try:
+        import ipaddress
+
+        import dns.resolver
+    except ImportError:  # pragma: no cover
+        return None
+    budget = timeout if timeout is not None else config.REQUEST_TIMEOUT
+    for name in ("o-o.myaddr.l.google.com", "whoami.ds.akahelp.net"):
+        try:
+            answers = dns.resolver.resolve(name, "TXT", lifetime=budget)
+        except Exception:  # noqa: BLE001 - any DNS failure just moves to next source
+            continue
+        for rdata in answers:
+            chunks = getattr(rdata, "strings", None) or []
+            for chunk in chunks:
+                text = chunk.decode() if isinstance(chunk, bytes) else str(chunk)
+                text = text.strip().strip('"').split()[0] if text.strip() else ""
+                try:
+                    ipaddress.ip_address(text)
+                    return text
+                except ValueError:
+                    continue
+    return None
+
+
 def get_my_ip(timeout: float | None = None) -> str:
-    response = requests.get(
-        "https://api.ipify.org/",
-        timeout=timeout if timeout is not None else config.REQUEST_TIMEOUT,
-    )
-    response.raise_for_status()
-    text = response.text.strip()
-    ip.normalize(text)  # validate before using it downstream
-    return text
+    budget = timeout if timeout is not None else config.REQUEST_TIMEOUT
+    try:
+        response = requests.get("https://api.ipify.org/", timeout=budget)
+        response.raise_for_status()
+        text = response.text.strip()
+        ip.normalize(text)  # validate before using it downstream
+        return text
+    except (requests.RequestException, TrackerError):
+        dns_ip = _dns_public_ip(budget)
+        if dns_ip:
+            return dns_ip
+        raise TrackerError("could not determine your IP (HTTP + DNS lookups failed)")
 
 
 def run_your_ip(
