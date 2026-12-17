@@ -14,11 +14,38 @@ import requests
 from ghosttrack import config
 from ghosttrack.errors import InvalidTargetError, NetworkError
 
-# (source name, URL template) tried in order
+# (source name, URL template) tried in order; ipinfo.io is prepended when
+# IPINFO_TOKEN is configured via .env
 SOURCES = (
     ("ipwho.is", "https://ipwho.is/{ip}"),
     ("ipapi.co", "https://ipapi.co/{ip}/json/"),
 )
+
+
+def _source_list() -> list[tuple[str, str]]:
+    sources = list(SOURCES)
+    token = config.get_api_key("IPINFO_TOKEN")
+    if token:
+        sources.insert(0, ("ipinfo.io", f"https://ipinfo.io/{{ip}}/json?token={token}"))
+    return sources
+
+
+def _adapt(source: str, data: dict) -> dict:
+    """Map source-specific payloads (currently ipinfo.io) onto our schema."""
+    if source != "ipinfo.io":
+        return data
+    out = dict(data)
+    loc = out.get("loc")
+    if isinstance(loc, str) and "," in loc:
+        parts = loc.split(",", 1)
+        out.setdefault("latitude", parts[0].strip())
+        out.setdefault("longitude", parts[1].strip())
+    country = out.get("country")
+    if isinstance(country, str) and len(country) == 2:
+        out.setdefault("country_code", country)
+    if out.get("hostname"):
+        out.setdefault("domain", out["hostname"])
+    return out
 
 
 def normalize(value: str | None) -> ipaddress.IPv4Address | ipaddress.IPv6Address:
@@ -129,7 +156,7 @@ def _normalize(source: str, addr, data: dict) -> dict:
         "asn": _pick(conn, "asn", default=_pick(data, "asn", default="N/A")),
         "org": _pick(conn, "org", default=_pick(data, "org", default="N/A")),
         "isp": _pick(conn, "isp", default=_pick(data, "isp", "network", default="N/A")),
-        "domain": _pick(conn, "domain"),
+        "domain": _pick(conn, "domain", default=_pick(data, "domain", "hostname", default="N/A")),
         "timezone": _pick(tz, "id", default=_pick(data, "timezone", "time_zone", default="N/A")),
         "utc": _pick(tz, "utc"),
         "current_time": _pick(tz, "current_time"),
@@ -150,7 +177,7 @@ def lookup(
     budget = timeout if timeout is not None else config.REQUEST_TIMEOUT
 
     errors: list[str] = []
-    for source, template in SOURCES:
+    for source, template in _source_list():
         url = template.format(ip=addr)
         try:
             data = _fetch(url, budget)
@@ -160,6 +187,7 @@ def lookup(
         except ValueError as exc:
             errors.append(f"{source}: bad payload ({exc})")
             continue
+        data = _adapt(source, data)
 
         if data.get("success") is False or data.get("error"):
             reason = data.get("message") or data.get("reason") or "lookup refused"

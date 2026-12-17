@@ -6,9 +6,10 @@ from pathlib import Path
 
 from ghosttrack import output
 from ghosttrack.errors import InvalidTargetError, TrackerError
-from ghosttrack.trackers import ip, phone, username
+from ghosttrack.history import History
+from ghosttrack.trackers import email, ip, phone, username
 
-_KINDS = ("ip", "phone", "username")
+_KINDS = ("ip", "phone", "username", "email")
 
 
 def read_targets(path: str | Path) -> list[str]:
@@ -31,6 +32,8 @@ def _run_one(kind: str, target: str, *, region: str | None) -> dict:
         return ip.lookup(target, with_rdns=False)
     if kind == "phone":
         return phone.lookup(target, region=region)
+    if kind == "email":
+        return {"target": target, "email": email.lookup(target)}
     return {"target": target, "results": username.lookup(target)}
 
 
@@ -41,6 +44,12 @@ def _row_label(kind: str, record: dict) -> str:
         return f"{record.get('city', 'N/A')}, {record.get('country', 'N/A')}"
     if kind == "phone":
         return f"{record.get('location', 'N/A')} ({record.get('line_type', 'N/A')})"
+    if kind == "email":
+        data = record.get("email", {})
+        label = f"{data.get('domain', '?')}: {len(data.get('mx_servers') or [])} MX"
+        if isinstance(data.get("breaches"), list) and data["breaches"]:
+            label += f", {len(data['breaches'])} breaches"
+        return label
     results = record.get("results", [])
     found = sum(1 for row in results if row.get("status") == "found")
     return f"{found}/{len(results)} sites found"
@@ -53,6 +62,7 @@ def run(
     out_dir: Path | str,
     save: bool = True,
     region: str | None = None,
+    history: History | None = None,
 ) -> int:
     """Run every target from ``path``; returns a process exit code."""
     if kind not in _KINDS:
@@ -66,10 +76,14 @@ def run(
             record = _run_one(kind, target, region=region)
             label = _row_label(kind, record)
             output.print_ok(f"{target} — {label}")
+            if history is not None:
+                history.record(kind=kind, target=target, status="ok", summary=label, payload=record)
         except TrackerError as exc:
             failures += 1
             record = {"target": target, "error": str(exc)}
             output.print_error(f"{target} — {exc}")
+            if history is not None:
+                history.record(kind=kind, target=target, status="error", summary=str(exc))
         records.append(record)
 
     output.print_ok(

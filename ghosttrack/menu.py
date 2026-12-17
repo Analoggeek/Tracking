@@ -10,6 +10,7 @@ from typing import Any, Callable
 from ghosttrack import batch, output, runners
 from ghosttrack.banner import MAIN_BANNER, MAIN_TAGLINE
 from ghosttrack.errors import TrackerError
+from ghosttrack.history import make_history
 
 OPTIONS: tuple[tuple[int, str], ...] = (
     (1, "IP Tracker"),
@@ -17,6 +18,8 @@ OPTIONS: tuple[tuple[int, str], ...] = (
     (3, "Phone Number Tracker"),
     (4, "Username Tracker"),
     (5, "Batch from file"),
+    (6, "Email Tracker"),
+    (7, "History (recent lookups)"),
     (0, "Exit"),
 )
 
@@ -41,8 +44,8 @@ def _prompt(label: str, hint: str = "") -> str:
 
 
 def _batch_action(opts: Any) -> None:
-    kind_input = _prompt("Batch type", "[1=IP 2=Phone 3=Username]").strip()
-    mapping = {"1": "ip", "2": "phone", "3": "username"}
+    kind_input = _prompt("Batch type", "[1=IP 2=Phone 3=Username 4=Email]").strip()
+    mapping = {"1": "ip", "2": "phone", "3": "username", "4": "email"}
     if kind_input not in mapping:
         output.print_error("Please enter 1, 2 or 3")
         return
@@ -53,25 +56,40 @@ def _batch_action(opts: Any) -> None:
         out_dir=Path(opts.output),
         save=not opts.no_save,
         region=opts.region,
+        history=make_history(opts),
     )
 
 
 def _actions(opts: Any) -> dict[str, Callable[[], Any]]:
     out_dir = Path(opts.output)
     save = not opts.no_save
+    history = make_history(opts)
 
     def ip_action() -> None:
-        runners.run_ip(_prompt("Enter IP target").strip(), out_dir=out_dir, save=save)
+        runners.run_ip(
+            _prompt("Enter IP target").strip(), out_dir=out_dir, save=save, history=history
+        )
 
     def your_ip_action() -> None:
-        runners.run_your_ip(out_dir=out_dir, save=save)
+        runners.run_your_ip(out_dir=out_dir, save=save, history=history)
 
     def phone_action() -> None:
-        raw = _prompt("Enter phone number target", "Ex [+6281xxxxxxxxx]")
-        runners.run_phone(raw, out_dir=out_dir, save=save, region=opts.region)
+        raw = _prompt("Enter phone number target", "Ex [+919876543210]")
+        runners.run_phone(raw, out_dir=out_dir, save=save, region=opts.region, history=history)
 
     def username_action() -> None:
-        runners.run_username(_prompt("Enter username").strip(), out_dir=out_dir, save=save)
+        runners.run_username(
+            _prompt("Enter username").strip(), out_dir=out_dir, save=save, history=history
+        )
+
+    def email_action() -> None:
+        runners.run_email(
+            _prompt("Enter email target").strip(), out_dir=out_dir, save=save, history=history
+        )
+
+    def history_action() -> None:
+        rows = history.recent(limit=15)
+        output.print_history(rows)
 
     return {
         "1": ip_action,
@@ -79,6 +97,8 @@ def _actions(opts: Any) -> dict[str, Callable[[], Any]]:
         "3": phone_action,
         "4": username_action,
         "5": lambda: _batch_action(opts),
+        "6": email_action,
+        "7": history_action,
     }
 
 
