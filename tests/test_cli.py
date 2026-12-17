@@ -1,0 +1,159 @@
+"""Tests for the CLI, batch mode and the interactive menu loop."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from ghosttrack.cli import build_parser, main
+from ghosttrack.errors import InvalidTargetError, NetworkError
+
+# --- argparse -------------------------------------------------------------
+
+def test_version_flag(capsys):
+    with pytest.raises(SystemExit) as excinfo:
+        main(["--version"])
+    assert excinfo.value.code == 0
+    assert "GhostTrack" in capsys.readouterr().out
+
+
+def test_no_args_is_menu(capsys, monkeypatch):
+    monkeypatch.setattr("ghosttrack.menu.run_menu", lambda opts: 0)
+    assert main([]) == 0
+
+
+def test_mutually_exclusive_targets():
+    parser = build_parser()
+    with pytest.raises(SystemExit) as excinfo:
+        parser.parse_args(["--ip", "8.8.8.8", "--phone", "+911234567890"])
+    assert excinfo.value.code == 2
+
+
+# --- single target CLI -----------------------------------------------------
+
+def test_ip_flag_success(monkeypatch, tmp_path):
+    fake = {"ip": "8.8.8.8", "country": "United States", "city": "Mountain View"}
+    monkeypatch.setattr("ghosttrack.trackers.ip.lookup", lambda *a, **k: fake)
+    code = main(["--ip", "8.8.8.8", "--no-save", "--no-color", "--output", str(tmp_path)])
+    assert code == 0
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_ip_flag_network_error_returns_1(monkeypatch):
+    def _fail(*args, **kwargs):
+        raise NetworkError("all sources down")
+
+    monkeypatch.setattr("ghosttrack.trackers.ip.lookup", _fail)
+    assert main(["--ip", "8.8.8.8", "--no-save", "--no-color"]) == 1
+
+
+def test_invalid_ip_input_returns_1():
+    # validation happens before any network I/O
+    assert main(["--ip", "999.1.1.1", "--no-save", "--no-color"]) == 1
+
+
+def test_phone_flag_writes_report(monkeypatch, tmp_path):
+    code = main(["--phone", "+919876543210", "--no-color", "--output", str(tmp_path)])
+    assert code == 0
+    reports = list(tmp_path.glob("phone_*.json"))
+    assert len(reports) == 1
+    payload = json.loads(reports[0].read_text())
+    assert payload["e164"] == "+919876543210"
+
+
+def test_username_flag(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        "ghosttrack.trackers.username.lookup",
+        lambda *a, **k: [{"site": "GitHub", "status": "found", "url": "https://github.com/x"}],
+    )
+    code = main(["--username", "x", "--no-save", "--no-color", "--output", str(tmp_path)])
+    assert code == 0
+
+
+# --- batch mode ------------------------------------------------------------
+
+def test_batch_ip_partial_failure(monkeypatch, tmp_path):
+    targets = tmp_path / "ips.txt"
+    targets.write_text("8.8.8.8\n# a comment\n1.1.1.1\nnot-an-ip\n\n")
+
+    def fake_lookup(value, **kwargs):
+        if value == "not-an-ip":
+            raise InvalidTargetError("bad ip")
+        return {"ip": value, "country": "X", "city": "Y"}
+
+    monkeypatch.setattr("ghosttrack.trackers.ip.lookup", fake_lookup)
+    out_dir = tmp_path / "out"
+    code = main(["--batch-ip", str(targets), "--no-color", "--output", str(out_dir)])
+    assert code == 0  # partial failures still count as a completed run
+
+    json_files = list(out_dir.glob("batch_ip_*.json"))
+    assert len(json_files) == 1
+    records = json.loads(json_files[0].read_text())
+    assert len(records) == 3
+    assert any("error" in record for record in records)
+    assert list(out_dir.glob("batch_ip_*.csv"))
+
+
+def test_batch_missing_file_returns_1(tmp_path):
+    code = main(["--batch-ip", str(tmp_path / "nope.txt"), "--no-color"])
+    assert code == 1
+
+
+def test_batch_all_failed_returns_1(monkeypatch, tmp_path):
+    targets = tmp_path / "ips.txt"
+    targets.write_text("999.999.999.999\n")
+
+    def fake_lookup(value, **kwargs):
+        raise InvalidTargetError("bad ip")
+
+    monkeypatch.setattr("ghosttrack.trackers.ip.lookup", fake_lookup)
+    code = main(
+        ["--batch-ip", str(targets), "--no-color", "--no-save", "--output", str(tmp_path)]
+    )
+    assert code == 1
+
+
+# --- interactive menu ------------------------------------------------------
+
+def _menu_opts(argv):
+    return build_parser().parse_args(argv)
+
+
+def test_menu_exits_on_zero(monkeypatch):
+    inputs = iter(["0"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(inputs))
+    from ghosttrack import menu
+
+    assert menu.run_menu(_menu_opts(["--no-save"])) == 0
+
+
+def test_menu_invalid_choice_does_not_hang(monkeypatch):
+    """Regression test: invalid input must return to the menu, not loop forever."""
+    ran = []
+    monkeypatch.setattr(
+        "ghosttrack.menu.runners.run_ip",
+        lambda *a, **k: ran.append(a) or {"ip": "8.8.8.8"},
+    )
+    # 1 (run IP), target, pause, junk choice, junk choice, 0 (exit)
+    inputs = iter(["1", "8.8.8.8", "", "bogus", "-3", "0"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(inputs))
+    from ghosttrack import menu
+
+    code = menu.run_menu(_menu_opts(["--no-save", "--no-color"]))
+    assert code == 0
+    assert len(ran) == 1
+
+
+def test_menu_tracker_error_returns_to_menu(monkeypatch):
+    from ghosttrack.errors import TrackerError
+
+    def _fail(*a, **k):
+        raise TrackerError("lookup failed")
+
+    monkeypatch.setattr("ghosttrack.menu.runners.run_ip", _fail)
+    inputs = iter(["1", "8.8.8.8", "", "0"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(inputs))
+    from ghosttrack import menu
+
+    assert menu.run_menu(_menu_opts(["--no-save"])) == 0
