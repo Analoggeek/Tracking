@@ -108,6 +108,10 @@
   }
 
   async function scan() {
+    if (location.protocol === "file:") {
+      toast("Website chalane ke liye server zaroori hai: python3 SpecterTrace.py --serve");
+      return;
+    }
     const target = targetEl.value.trim();
     if (!target) { toast("Enter a target to search"); targetEl.focus(); return; }
     scanBtn.disabled = true;

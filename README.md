@@ -6,7 +6,7 @@
 ![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)
 ![Version](https://img.shields.io/badge/version-4.0.0-informational)
 
-<img src="website/hero.png" alt="SpecterTrace — deep OSINT intelligence visual" width="900" />
+<img src="hero.png" alt="SpecterTrace — deep OSINT intelligence visual" width="900" />
 
 One target in — **full intelligence out**. SpecterTrace is a deep
 **OSINT (open-source intelligence)** toolkit for **cybersecurity research,
@@ -76,7 +76,7 @@ python3 SpecterTrace.py --serve --port 8088
 Fully responsive dark UI with live search, history panel and **one-click PDF
 export** — no external CDNs, works offline on your machine.
 
-<img src="website/hero.png" alt="SpecterTrace web app concept" width="700" />
+<img src="hero.png" alt="SpecterTrace web app concept" width="700" />
 
 ### Batch + reports
 ```bash
@@ -122,7 +122,7 @@ cp .env.example .env      # .env is git-ignored
 
 ```
 SpecterTrace.py            # launcher
-website/                   # modern frontend (index.html · style.css · app.js · hero.png)
+index.html · style.css · app.js · hero.png   # website lives at repo root
 spectertrace/
 ├── cli.py                 # argparse entry (menu, targets, --serve, --gui)
 ├── menu.py                # interactive menu loop

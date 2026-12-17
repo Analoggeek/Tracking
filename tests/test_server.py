@@ -110,7 +110,24 @@ def test_pdf_route_missing_data(client):
     assert res.status_code == 400
 
 
-def test_website_assets_exist():
+def test_website_assets_live_at_repo_root():
+    """The website must sit at the repo root (not inside a subfolder)."""
     assert (WEBSITE_DIR / "index.html").is_file()
     assert (WEBSITE_DIR / "style.css").is_file()
     assert (WEBSITE_DIR / "app.js").is_file()
+    assert (WEBSITE_DIR / "hero.png").is_file()
+    assert not (WEBSITE_DIR / "website" / "index.html").exists()
+
+
+def test_asset_routes_serve_website_files(client):
+    for path, fragment in (("/style.css", ":root"), ("/app.js", "SpecterTrace"), ("/", "SpecterTrace")):
+        res = client.get(path)
+        assert res.status_code == 200, path
+        assert fragment in res.get_data(as_text=True)
+
+
+def test_asset_routes_do_not_expose_source(client):
+    """Repo-root hosting must never serve source or config files."""
+    for path in ("/requirements.txt", "/README.md", "/SpecterTrace.py", "/secret.env", "/.env"):
+        assert client.get(path).status_code == 404, path
+    assert client.get("/spectertrace/cli.py").status_code == 404
