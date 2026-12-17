@@ -9,12 +9,18 @@ from __future__ import annotations
 import io
 from pathlib import Path
 
-from flask import Flask, jsonify, request, send_file, send_from_directory
+from flask import Flask, abort, jsonify, request, send_file, send_from_directory
 
 from spectertrace import __version__, engine, history, pdfreport
 from spectertrace.errors import TrackerError
 
-WEBSITE_DIR = Path(__file__).resolve().parent.parent / "website"
+# The website lives at the repository root: index.html, style.css, app.js, hero.png
+WEBSITE_DIR = Path(__file__).resolve().parent.parent
+_ASSETS = {
+    "style.css": "text/css; charset=utf-8",
+    "app.js": "application/javascript; charset=utf-8",
+    "hero.png": "image/png",
+}
 
 
 def _json_safe(value):
@@ -24,12 +30,20 @@ def _json_safe(value):
 
 
 def create_app(history_store: history.History | None = None) -> Flask:
-    app = Flask(__name__, static_folder=str(WEBSITE_DIR), static_url_path="")
+    # No blanket static folder: the repo root also holds source code, so only
+    # the known website assets are served (plus the index page).
+    app = Flask(__name__)
     store = history_store or history.History()
 
     @app.get("/")
     def index():
         return send_from_directory(WEBSITE_DIR, "index.html")
+
+    @app.get("/<name>")
+    def asset(name: str):
+        if name in _ASSETS:
+            return send_from_directory(WEBSITE_DIR, name, mimetype=_ASSETS[name])
+        abort(404)
 
     @app.get("/api/health")
     def health():
