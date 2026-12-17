@@ -8,8 +8,8 @@ from dataclasses import dataclass
 
 import requests
 
-from ghosttrack import config
-from ghosttrack.errors import InvalidTargetError
+from spectertrace import config
+from spectertrace.errors import InvalidTargetError
 
 
 @dataclass(frozen=True)

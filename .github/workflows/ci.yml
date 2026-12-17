@@ -23,4 +23,4 @@ jobs:
       - name: Lint (ruff)
         run: ruff check .
       - name: Tests (pytest)
-        run: pytest --cov=ghosttrack --cov-report=term-missing
+        run: pytest --cov=spectertrace --cov-report=term-missing

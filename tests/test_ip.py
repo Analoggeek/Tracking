@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 import requests
 
-from ghosttrack.errors import InvalidTargetError, NetworkError
-from ghosttrack.trackers import ip
+from spectertrace.errors import InvalidTargetError, NetworkError
+from spectertrace.trackers import ip
 
 IPWHO_PAYLOAD = {
     "success": True,
@@ -145,7 +145,7 @@ def test_lookup_rejects_empty_payload(monkeypatch):
 
 
 def test_ipinfo_token_promoted_to_first_source(monkeypatch):
-    from ghosttrack import config
+    from spectertrace import config
 
     INFO_PAYLOAD = {
         "ip": "8.8.8.8",

@@ -7,10 +7,10 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
-from ghosttrack import batch, output, runners
-from ghosttrack.banner import MAIN_BANNER, MAIN_TAGLINE
-from ghosttrack.errors import TrackerError
-from ghosttrack.history import make_history
+from spectertrace import batch, output, runners
+from spectertrace.banner import MAIN_BANNER, MAIN_TAGLINE
+from spectertrace.errors import TrackerError
+from spectertrace.history import make_history
 
 OPTIONS: tuple[tuple[int, str], ...] = (
     (1, "IP Tracker"),
@@ -63,28 +63,34 @@ def _batch_action(opts: Any) -> None:
 def _actions(opts: Any) -> dict[str, Callable[[], Any]]:
     out_dir = Path(opts.output)
     save = not opts.no_save
+    pdf = bool(getattr(opts, "pdf", False))
     history = make_history(opts)
 
     def ip_action() -> None:
         runners.run_ip(
-            _prompt("Enter IP target").strip(), out_dir=out_dir, save=save, history=history
+            _prompt("Enter IP target").strip(),
+            out_dir=out_dir, save=save, pdf=pdf, history=history
         )
 
     def your_ip_action() -> None:
-        runners.run_your_ip(out_dir=out_dir, save=save, history=history)
+        runners.run_your_ip(out_dir=out_dir, save=save, pdf=pdf, history=history)
 
     def phone_action() -> None:
         raw = _prompt("Enter phone number target", "Ex [+919876543210]")
-        runners.run_phone(raw, out_dir=out_dir, save=save, region=opts.region, history=history)
+        runners.run_phone(
+            raw, out_dir=out_dir, save=save, pdf=pdf, region=opts.region, history=history
+        )
 
     def username_action() -> None:
         runners.run_username(
-            _prompt("Enter username").strip(), out_dir=out_dir, save=save, history=history
+            _prompt("Enter username").strip(),
+            out_dir=out_dir, save=save, pdf=pdf, history=history
         )
 
     def email_action() -> None:
         runners.run_email(
-            _prompt("Enter email target").strip(), out_dir=out_dir, save=save, history=history
+            _prompt("Enter email target").strip(),
+            out_dir=out_dir, save=save, pdf=pdf, history=history
         )
 
     def history_action() -> None:

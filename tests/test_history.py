@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from ghosttrack.cli import build_parser
-from ghosttrack.history import History, make_history
+from spectertrace.cli import build_parser
+from spectertrace.history import History, make_history
 
 
 def test_record_and_recent_roundtrip(tmp_path):

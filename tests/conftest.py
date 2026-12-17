@@ -1,4 +1,4 @@
-"""Shared test helpers for GhostTrack."""
+"""Shared test helpers for SpecterTrace."""
 
 from __future__ import annotations
 

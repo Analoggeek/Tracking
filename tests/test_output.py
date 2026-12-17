@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from ghosttrack import output
+from spectertrace import output
 
 
 def test_color_disable_makes_plain_text():

@@ -6,8 +6,8 @@ import re
 
 import requests
 
-from ghosttrack import config
-from ghosttrack.errors import InvalidTargetError
+from spectertrace import config
+from spectertrace.errors import InvalidTargetError
 
 try:  # dnspython is a hard dependency, but degrade gracefully if missing
     import dns.exception
@@ -88,6 +88,43 @@ def _hibp_get(url: str, *, key: str, timeout: float) -> requests.Response:
     )
 
 
+def _gravatar_get(url: str, timeout: float) -> requests.Response:
+    """Gravatar profile call — split out so tests can monkeypatch it."""
+    return requests.get(url, timeout=timeout, headers={"User-Agent": config.USER_AGENT})
+
+
+def gravatar_lookup(email_addr: str, timeout: float | None = None) -> dict:
+    """Check the Gravatar account tied to an email (by MD5 hash). Never raises."""
+    import hashlib
+
+    budget = timeout if timeout is not None else config.REQUEST_TIMEOUT
+    digest = hashlib.md5(email_addr.strip().lower().encode("utf-8")).hexdigest()
+    url = f"https://www.gravatar.com/{digest}.json"
+    try:
+        response = _gravatar_get(url, budget)
+    except requests.RequestException as exc:
+        return {"found": None, "error": f"Gravatar unavailable ({exc.__class__.__name__})"}
+    if response.status_code == 404:
+        return {"found": False, "hash": digest, "profile_url": f"https://gravatar.com/{digest}"}
+    if response.status_code != 200:
+        return {"found": None, "error": f"Gravatar responded with HTTP {response.status_code}"}
+    try:
+        payload = response.json()
+    except ValueError:
+        return {"found": None, "error": "Gravatar returned invalid JSON"}
+    entries = payload.get("entry") if isinstance(payload, dict) else None
+    entry = entries[0] if isinstance(entries, list) and entries and isinstance(entries[0], dict) else {}
+    return {
+        "found": True,
+        "hash": digest,
+        "display_name": entry.get("displayName") or None,
+        "preferred_username": entry.get("preferredUsername") or None,
+        "profile_url": entry.get("profileUrl") or f"https://gravatar.com/{digest}",
+        "location": entry.get("location") or None,
+        "about": entry.get("aboutMe") or None,
+    }
+
+
 def _breaches(email: str, key: str | None, timeout: float) -> tuple[list | None, str]:
     if not key:
         return None, "HIBP_API_KEY not set (copy .env.example to .env)"
@@ -120,6 +157,7 @@ def lookup(
     *,
     timeout: float | None = None,
     hibp_key: str | None = None,
+    with_gravatar: bool = False,
 ) -> dict:
     """Analyse an email address; raises TrackerError subclasses on bad input."""
     local, domain = normalize(email)
@@ -128,8 +166,10 @@ def lookup(
 
     mx_servers, mx_note = _mx_lookup(domain, budget)
     breaches, breach_note = _breaches(f"{local}@{domain}", key, budget)
+    gravatar = gravatar_lookup(f"{local}@{domain}", budget) if with_gravatar else None
 
     return {
+        "gravatar": gravatar,
         "input": f"{local}@{domain}",
         "domain": domain,
         "local_part": local,

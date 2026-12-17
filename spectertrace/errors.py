@@ -1,4 +1,4 @@
-"""Error hierarchy for GhostTrack.
+"""Error hierarchy for SpecterTrace.
 
 All errors that users are allowed to see derive from TrackerError so the
 CLI/menu can catch one type and print a clean, friendly message.

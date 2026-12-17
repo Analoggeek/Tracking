@@ -11,8 +11,8 @@ from urllib.parse import urlparse
 
 import requests
 
-from ghosttrack import config
-from ghosttrack.errors import InvalidTargetError, NetworkError
+from spectertrace import config
+from spectertrace.errors import InvalidTargetError, NetworkError
 
 # (source name, URL template) tried in order; ipinfo.io is prepended when
 # IPINFO_TOKEN is configured via .env
@@ -165,11 +165,74 @@ def _normalize(source: str, addr, data: dict) -> dict:
     }
 
 
+def _rdap_fetch(url: str, timeout: float) -> dict:
+    """RDAP HTTP GET — split out so tests can monkeypatch it."""
+    response = requests.get(url, timeout=timeout)
+    response.raise_for_status()
+    data = response.json()
+    if not isinstance(data, dict):
+        raise ValueError("RDAP payload is not a JSON object")
+    return data
+
+
+def _abuse_emails(entities) -> list[str]:
+    emails: set[str] = set()
+    for entity in entities or []:
+        if not isinstance(entity, dict):
+            continue
+        roles = [str(role).lower() for role in entity.get("roles") or []]
+        vcard = entity.get("vcardArray")
+        if "abuse" not in roles and "registrant" not in roles:
+            continue
+        if not (isinstance(vcard, list) and len(vcard) >= 2 and isinstance(vcard[1], list)):
+            continue
+        for item in vcard[1]:
+            if isinstance(item, (list, tuple)) and len(item) >= 4 and item[0] == "email":
+                value = str(item[3]).strip()
+                if value:
+                    emails.add(value)
+    return sorted(emails)
+
+
+def rdap_enrich(addr, timeout: float | None = None) -> dict | None:
+    """Deep RDAP/whois enrichment (registry, handle, range, abuse contact).
+
+    Never raises — failures come back as ``{"error": ...}`` so the main
+    geolocation result is still delivered.
+    """
+    budget = timeout if timeout is not None else config.REQUEST_TIMEOUT
+    url = f"https://rdap.org/ip/{addr}"
+    try:
+        data = _rdap_fetch(url, budget)
+    except requests.RequestException as exc:
+        return {"error": f"RDAP unavailable ({exc.__class__.__name__})"}
+    except ValueError as exc:
+        return {"error": f"RDAP bad payload ({exc})"}
+    return {
+        "handle": data.get("handle"),
+        "name": data.get("name"),
+        "country": data.get("country"),
+        "type": data.get("type"),
+        "start_address": data.get("startAddress"),
+        "end_address": data.get("endAddress"),
+        "cidr0_cidrs": [
+            cidr.get("v4prefix") or cidr.get("v6prefix")
+            for cidr in data.get("cidr0_cidrs") or []
+            if isinstance(cidr, dict)
+        ]
+        or None,
+        "status": data.get("status") or None,
+        "abuse_emails": _abuse_emails(data.get("entities")),
+        "port43": data.get("port43"),
+    }
+
+
 def lookup(
     ip: str | None,
     *,
     timeout: float | None = None,
     with_rdns: bool = True,
+    with_rdap: bool = False,
 ) -> dict:
     """Geolocate ``ip``; raises TrackerError subclasses on failure."""
     addr = normalize(ip)
@@ -200,6 +263,8 @@ def lookup(
         result = _normalize(source, addr, data)
         if with_rdns:
             result["reverse_dns"] = reverse_dns(addr)
+        if with_rdap:
+            result["rdap"] = rdap_enrich(addr, budget)
         return result
 
     detail = "; ".join(errors) or "no sources attempted"

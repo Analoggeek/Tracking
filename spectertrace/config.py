@@ -1,4 +1,4 @@
-"""Central configuration for GhostTrack (plus optional .env loading for API keys)."""
+"""Central configuration for SpecterTrace (plus optional .env loading for API keys)."""
 
 from __future__ import annotations
 

@@ -1,7 +1,7 @@
-"""Single-target runners: lookup → pretty-print → optional JSON + history save.
+"""Single-target runners: lookup → pretty-print → optional JSON/PDF + history.
 
 Both the CLI and the interactive menu call into this module, so behaviour
-stays identical regardless of how GhostTrack was started.
+stays identical regardless of how SpecterTrace was started.
 """
 
 from __future__ import annotations
@@ -10,16 +10,16 @@ from pathlib import Path
 
 import requests
 
-from ghosttrack import config, output
-from ghosttrack.errors import TrackerError
-from ghosttrack.history import History
-from ghosttrack.trackers import email, ip, phone, username
+from spectertrace import config, engine, output, pdfreport
+from spectertrace.errors import TrackerError
+from spectertrace.history import History
+from spectertrace.trackers import ip
 
 
-def _saved_note(path: Path) -> None:
+def _saved_note(path: Path, what: str = "report saved") -> None:
     print(
         f"\n {output.C.wh('[')} {output.C.gr('+')} {output.C.wh(']')} "
-        f"report saved: {output.C.cy(str(path))}"
+        f"{what}: {output.C.cy(str(path))}"
     )
 
 
@@ -36,20 +36,39 @@ def _record(
     history.record(kind=kind, target=target, status=status, summary=summary, payload=payload)
 
 
+def _persist(
+    data: dict,
+    kind: str,
+    file_target: str,
+    *,
+    out_dir: Path | str,
+    save: bool,
+    pdf: bool,
+) -> None:
+    if save:
+        _saved_note(output.save_result(data, kind, file_target, out_dir))
+    if pdf:
+        _saved_note(
+            pdfreport.build_pdf(kind, file_target, data, out_dir), what="PDF saved"
+        )
+
+
 def run_ip(
     target: str,
     *,
     out_dir: Path | str,
     save: bool = True,
+    pdf: bool = False,
     with_rdns: bool = True,
     history: History | None = None,
 ) -> dict:
     try:
-        data = ip.lookup(target, with_rdns=with_rdns)
+        data = engine.lookup("ip", target, deep=True)
     except TrackerError as exc:
         _record(history, "ip", target or "", "error", str(exc))
         raise
     output.print_ip(data)
+    output.print_links(data)
     _record(
         history,
         "ip",
@@ -58,8 +77,7 @@ def run_ip(
         f"{data.get('country', 'N/A')}, {data.get('city', 'N/A')} via {data.get('source', '?')}",
         data,
     )
-    if save:
-        _saved_note(output.save_result(data, "ip", data["ip"], out_dir))
+    _persist(data, "ip", data["ip"], out_dir=out_dir, save=save, pdf=pdf)
     return data
 
 
@@ -68,15 +86,17 @@ def run_phone(
     *,
     out_dir: Path | str,
     save: bool = True,
+    pdf: bool = False,
     region: str | None = None,
     history: History | None = None,
 ) -> dict:
     try:
-        data = phone.lookup(target, region=region)
+        data = engine.lookup("phone", target, region=region, deep=True)
     except TrackerError as exc:
         _record(history, "phone", target or "", "error", str(exc))
         raise
     output.print_phone(data)
+    output.print_links(data)
     _record(
         history,
         "phone",
@@ -85,8 +105,7 @@ def run_phone(
         f"{data.get('location', 'N/A')} ({data.get('line_type', 'N/A')}, {data.get('carrier', 'N/A')})",
         data,
     )
-    if save:
-        _saved_note(output.save_result(data, "phone", data["e164"], out_dir))
+    _persist(data, "phone", data["e164"], out_dir=out_dir, save=save, pdf=pdf)
     return data
 
 
@@ -95,27 +114,21 @@ def run_username(
     *,
     out_dir: Path | str,
     save: bool = True,
+    pdf: bool = False,
     history: History | None = None,
 ) -> dict:
     cleaned = (target or "").strip().lstrip("@")
     try:
-        results = username.lookup(cleaned)
+        record = engine.lookup("username", cleaned, deep=True)
     except TrackerError as exc:
         _record(history, "username", cleaned or target or "", "error", str(exc))
         raise
+    results = record.get("results", [])
     output.print_username(cleaned, results)
+    output.print_links(record)
     found = sum(1 for row in results if row.get("status") == "found")
-    record = {"target": cleaned, "results": results}
-    _record(
-        history,
-        "username",
-        cleaned,
-        "ok",
-        f"{found}/{len(results)} sites found",
-        record,
-    )
-    if save:
-        _saved_note(output.save_result(record, "username", cleaned, out_dir))
+    _record(history, "username", cleaned, "ok", f"{found}/{len(results)} sites found", record)
+    _persist(record, "username", cleaned, out_dir=out_dir, save=save, pdf=pdf)
     return record
 
 
@@ -124,20 +137,21 @@ def run_email(
     *,
     out_dir: Path | str,
     save: bool = True,
+    pdf: bool = False,
     history: History | None = None,
 ) -> dict:
     try:
-        data = email.lookup(target)
+        data = engine.lookup("email", target, deep=True)
     except TrackerError as exc:
         _record(history, "email", target or "", "error", str(exc))
         raise
     output.print_email(data)
+    output.print_links(data)
     summary = f"{data['domain']}: {len(data['mx_servers'])} MX"
     if isinstance(data.get("breaches"), list) and data["breaches"]:
         summary += f", {len(data['breaches'])} breaches"
     _record(history, "email", data["input"], "ok", summary, data)
-    if save:
-        _saved_note(output.save_result(data, "email", data["input"], out_dir))
+    _persist(data, "email", data["input"], out_dir=out_dir, save=save, pdf=pdf)
     return data
 
 
@@ -156,6 +170,7 @@ def run_your_ip(
     *,
     out_dir: Path | str,
     save: bool = True,
+    pdf: bool = False,
     with_rdns: bool = False,
     history: History | None = None,
 ) -> dict:
@@ -169,14 +184,14 @@ def run_your_ip(
     print(f"\n {output.C.wh('Your IP address')}: {output.C.cy(mine)}")
     record: dict = {"ip": mine, "geo": None, "geo_error": None}
     try:
-        record["geo"] = ip.lookup(mine, with_rdns=with_rdns)
+        record["geo"] = engine.lookup("ip", mine, deep=False)
         output.print_ip(record["geo"])
+        output.print_links(record["geo"])
         summary = f"{record['geo'].get('country', 'N/A')}, {record['geo'].get('city', 'N/A')}"
     except TrackerError as exc:
         record["geo_error"] = str(exc)
         output.print_error(f"geolocation of your own IP failed: {exc}")
         summary = f"geolocation failed: {exc}"
     _record(history, "your-ip", mine, "ok", summary, record)
-    if save:
-        _saved_note(output.save_result(record, "your-ip", mine, out_dir))
+    _persist(record, "your-ip", mine, out_dir=out_dir, save=save, pdf=pdf)
     return record
