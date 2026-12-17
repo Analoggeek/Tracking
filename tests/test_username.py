@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 import requests
 
-from ghosttrack.errors import InvalidTargetError
-from ghosttrack.trackers import username
+from spectertrace.errors import InvalidTargetError
+from spectertrace.trackers import username
 
 
 class _Resp:

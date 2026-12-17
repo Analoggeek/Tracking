@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from ghosttrack.config import RESULTS_DIR
+from spectertrace.config import RESULTS_DIR
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS history (

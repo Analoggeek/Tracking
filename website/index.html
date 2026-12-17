@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpecterTrace — Deep OSINT Toolkit | Phone, IP, Email &amp; Username Lookup by Analoggeek</title>
+  <meta name="description" content="SpecterTrace is a free deep OSINT toolkit by Analoggeek: track phone numbers, geolocate IPs, check usernames across 30+ platforms and analyse emails with MX, breach and Gravatar intel. Built for cybersecurity research, investigations and defensive use." />
+  <meta name="keywords" content="OSINT tool, phone number tracker, IP geolocation, username checker, email lookup, email breach check, MX lookup, reverse lookup, cybersecurity, digital forensics, threat intelligence, deep search, SpecterTrace, Analoggeek" />
+  <meta name="author" content="Analoggeek" />
+  <meta property="og:title" content="SpecterTrace — Deep OSINT Toolkit by Analoggeek" />
+  <meta property="og:description" content="Search IPs, phone numbers, usernames and emails in one modern interface. PDF reports, history and deep enrichment included." />
+  <meta property="og:type" content="website" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "SpecterTrace",
+    "applicationCategory": "SecurityApplication",
+    "operatingSystem": "Python (Linux, Windows, macOS)",
+    "author": { "@type": "Person", "name": "Analoggeek" },
+    "description": "Deep OSINT toolkit for phone, IP, username and email investigations with PDF reports and history."
+  }
+  </script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="#">
+        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+          <defs>
+            <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#a78bfa"/>
+            </linearGradient>
+          </defs>
+          <path fill="url(#g)" d="M16 2C9 2 4 7.6 4 15v13.5c0 1 .7 1.3 1.5.8l3.2-2a1.6 1.6 0 0 1 1.8 0l3 1.9a1.6 1.6 0 0 0 1.9 0l3-1.9a1.6 1.6 0 0 1 1.9 0l3.1 2c.8.5 1.6.2 1.6-.8V15C28 7.6 23 2 16 2zm-4.5 12a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm9 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/>
+        </svg>
+        <span>SpecterTrace</span>
+      </a>
+      <nav class="links">
+        <a href="#search">Search</a>
+        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#about">About</a>
+      </nav>
+      <span class="by">by&nbsp;<strong>Analoggeek</strong></span>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="wrap hero-inner">
+      <div class="hero-copy">
+        <div class="pill">🔍 Deep OSINT Toolkit · v4</div>
+        <h1>One target in.<br/><span class="grad">Full intelligence out.</span></h1>
+        <p class="lead">
+          SpecterTrace hunts down every public thread of information — phone numbers,
+          IP addresses, usernames and emails — then hands you a clean report.
+          Built by <strong>Analoggeek</strong> for cybersecurity research,
+          investigations and defensive analysis.
+        </p>
+        <div class="cta">
+          <a class="btn primary" href="#search">Start searching</a>
+          <a class="btn ghost" href="#features">Explore features</a>
+        </div>
+        <div class="stats">
+          <div><b>4</b><span>target types</span></div>
+          <div><b>30+</b><span>platforms scanned</span></div>
+          <div><b>10+</b><span>OSINT sources</span></div>
+          <div><b>PDF</b><span>export ready</span></div>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <img class="hero-img" src="hero.png" alt="" />
+        <div class="scan-card">
+          <div class="scan-row"><span class="dot g"></span> phone +91 ••••• — carrier, line type, footprints</div>
+          <div class="scan-row"><span class="dot c"></span> ip 203.0.113.9 — geo, RDAP, abuse contact</div>
+          <div class="scan-row"><span class="dot v"></span> email — MX, breaches, gravatar</div>
+          <div class="scan-row"><span class="dot g"></span> username — 30+ platforms live</div>
+          <div class="scan-bar"><i></i></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="search" class="section">
+    <div class="wrap">
+      <h2>🔎 Live deep search</h2>
+      <p class="sub">Type a phone number, IP, username or email — SpecterTrace figures out the rest.</p>
+
+      <div class="search-panel">
+        <div class="search-row">
+          <select id="kind" title="Target type">
+            <option value="auto">Auto-detect</option>
+            <option value="phone">Phone</option>
+            <option value="ip">IP address</option>
+            <option value="username">Username</option>
+            <option value="email">Email</option>
+          </select>
+          <input id="target" type="text" placeholder="e.g. +919876543210 · 8.8.8.8 · octocat · name@gmail.com" autocomplete="off" spellcheck="false"/>
+          <button id="scan" class="btn primary">Deep scan</button>
+          <button id="historyBtn" class="btn ghost" type="button">History</button>
+        </div>
+        <div id="toast" class="toast" hidden></div>
+
+        <div id="results" class="results" hidden>
+          <div class="results-head">
+            <span id="resultTitle"></span>
+            <button id="pdfBtn" class="btn small" type="button">⬇ Export PDF</button>
+          </div>
+          <div id="resultMeta" class="chips"></div>
+          <div id="resultGrid" class="kv-grid"></div>
+          <div id="resultTable" class="site-table" hidden></div>
+          <div id="resultLinks" class="links-block" hidden></div>
+        </div>
+
+        <div id="historyBox" class="history" hidden>
+          <div class="results-head"><span>Lookup history</span><button id="historyClose" class="btn small" type="button">Close</button></div>
+          <div id="historyRows"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features" class="section alt">
+    <div class="wrap">
+      <h2>⚙️ Built for real investigations</h2>
+      <p class="sub">Every lookup is deep — enriched with registries, reputation services and ready-to-click OSINT links.</p>
+      <div class="grid">
+        <article class="card"><h3>📞 Phone intelligence</h3><p>Carrier, line type, region, timezone and validation via libphonenumber — plus footprints across search engines, WhatsApp, Truecaller and paste sites.</p></article>
+        <article class="card"><h3>🌐 IP deep dive</h3><p>Multi-source geolocation (ipwho.is, ipapi.co, optional ipinfo.io), reverse DNS, RDAP/whois with abuse contacts, Shodan · Censys · VirusTotal · GreyNoise links.</p></article>
+        <article class="card"><h3>👤 Username sweep</h3><p>Parallel scan of 30+ platforms (GitHub, Reddit, Instagram, Steam, Spotify…) with a browser-grade fingerprint and live status per site.</p></article>
+        <article class="card"><h3>📧 Email analysis</h3><p>MX records via real DNS, provider &amp; disposable detection, Have I Been Pwned breaches (with API key) and Gravatar profile enrichment.</p></article>
+        <article class="card"><h3>📄 PDF reports</h3><p>One click turns any investigation into a clean, printable PDF with details, platform results and all OSINT links — ready to share with your team.</p></article>
+        <article class="card"><h3>🗃️ History &amp; batch</h3><p>Every run is stored in a local SQLite history you can search later. Feed entire target lists for batch processing with JSON + CSV export.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section id="how" class="section">
+    <div class="wrap">
+      <h2>🧭 How it works</h2>
+      <div class="steps">
+        <div class="step"><b>1</b><h4>Pick a target</h4><p>Phone, IP, username or email — auto-detect or choose the type.</p></div>
+        <div class="step"><b>2</b><h4>Deep scan</h4><p>SpecterTrace queries geolocation registries, DNS, social platforms and reputation services in parallel.</p></div>
+        <div class="step"><b>3</b><h4>Act on it</h4><p>Read results on screen, open OSINT links, export a PDF or revisit it from history.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="about" class="section alt">
+    <div class="wrap about">
+      <h2>ℹ️ About SpecterTrace</h2>
+      <p>
+        <strong>SpecterTrace</strong> is a <em>deep OSINT (open-source intelligence) toolkit</em>
+        created by <strong>Analoggeek</strong> for cybersecurity professionals, researchers,
+        journalists and defensive teams. It aggregates <strong>phone number tracking</strong>,
+        <strong>IP geolocation</strong>, <strong>username enumeration</strong> and
+        <strong>email investigation</strong> into a single modern interface — command line,
+        desktop GUI or this web app — and exports everything to
+        <strong>PDF reports</strong> with searchable local history.
+        Every result is paired with <strong>OSINT search links</strong> so analysts can
+        pivot instantly into Shodan, VirusTotal, Have I Been Pwned, Truecaller and search-engine dorks.
+      </p>
+      <div class="chips kw">
+        <span>OSINT tool</span><span>phone number tracker</span><span>IP geolocation</span>
+        <span>username checker</span><span>email lookup</span><span>MX lookup</span>
+        <span>breach check</span><span>reverse lookup</span><span>cybersecurity</span>
+        <span>digital forensics</span><span>threat intelligence</span><span>investigation tools</span>
+        <span>deep search</span><span>PDF reports</span><span>by Analoggeek</span>
+      </div>
+      <p class="disclaimer">
+        ⚠️ Use responsibly: SpecterTrace only queries public APIs and public web pages.
+        Respect privacy and applicable laws — for lawful security research and defensive use only.
+      </p>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span><strong>SpecterTrace</strong> — Deep OSINT Toolkit</span>
+      <span>by <strong>Analoggeek</strong> · © 2026</span>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

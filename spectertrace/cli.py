@@ -1,4 +1,4 @@
-"""Command-line interface: argparse entry point for GhostTrack."""
+"""Command-line interface: argparse entry point for SpecterTrace."""
 
 from __future__ import annotations
 
@@ -6,34 +6,39 @@ import argparse
 from pathlib import Path
 from typing import Sequence
 
-from ghosttrack import __version__, batch, menu, output, runners
-from ghosttrack.config import DEFAULT_PHONE_REGION, ENV_FILE, RESULTS_DIR, load_env
-from ghosttrack.errors import TrackerError
-from ghosttrack.history import make_history
+from spectertrace import __version__, batch, menu, output, runners
+from spectertrace.config import DEFAULT_PHONE_REGION, ENV_FILE, RESULTS_DIR, load_env
+from spectertrace.errors import TrackerError
+from spectertrace.history import make_history
 
 _EPILOG = """\
 examples:
-  python3 GhostTR.py                            interactive menu
-  python3 GhostTR.py --ip 8.8.8.8               geolocate an IP address
-  python3 GhostTR.py --phone +919876543210      analyse a phone number
-  python3 GhostTR.py --username octocat         scan social platforms
-  python3 GhostTR.py --email name@gmail.com     analyse an email address
-  python3 GhostTR.py --your-ip                  show and locate your IP
-  python3 GhostTR.py --batch-ip targets.txt     batch mode from a file
-  python3 GhostTR.py --history                  show recent lookup history
-  python3 GhostTR.py --history-search 8.8.8.8   search lookup history
-  python3 GhostTR.py --ip 1.1.1.1 --no-save     skip writing a report
+  python3 SpecterTrace.py                            interactive menu
+  python3 SpecterTrace.py --gui                      desktop GUI (needs python3-tk)
+  python3 SpecterTrace.py --serve --port 8088        modern web app at http://localhost:8088
+  python3 SpecterTrace.py --ip 8.8.8.8               deep IP dive (geo + rDNS + RDAP)
+  python3 SpecterTrace.py --phone +919876543210 --pdf  phone intel + PDF report
+  python3 SpecterTrace.py --username octocat         scan 30+ social platforms
+  python3 SpecterTrace.py --email name@gmail.com     MX + provider + breaches + gravatar
+  python3 SpecterTrace.py --batch-ip targets.txt     batch mode from a file
+  python3 SpecterTrace.py --history                  show recent lookup history
+  python3 SpecterTrace.py --ip 1.1.1.1 --no-save     skip writing a report
+
+SpecterTrace — Deep OSINT Toolkit. by Analoggeek.
 """
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="GhostTR.py",
-        description="GhostTrack — OSINT tracker for IPs, phone numbers, usernames and emails.",
+        prog="SpecterTrace.py",
+        description=(
+            "SpecterTrace — deep OSINT toolkit for IPs, phone numbers, usernames "
+            "and emails (by Analoggeek)."
+        ),
         epilog=_EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--version", action="version", version=f"GhostTrack {__version__}")
+    parser.add_argument("--version", action="version", version=f"SpecterTrace {__version__}")
 
     target = parser.add_mutually_exclusive_group()
     target.add_argument("--ip", metavar="ADDR", help="geolocate an IP address")
@@ -47,6 +52,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--batch-username", metavar="FILE", help="usernames to scan, one per line"
     )
     target.add_argument("--batch-email", metavar="FILE", help="emails to analyse, one per line")
+    target.add_argument("--gui", action="store_true", help="launch the desktop GUI (tkinter)")
 
     history = parser.add_mutually_exclusive_group()
     history.add_argument(
@@ -72,6 +78,15 @@ def build_parser() -> argparse.ArgumentParser:
         default=str(RESULTS_DIR),
         metavar="DIR",
         help=f"directory for saved reports + history.db (default: {RESULTS_DIR})",
+    )
+    parser.add_argument(
+        "--pdf", action="store_true", help="also export each single-target result as a PDF report"
+    )
+    parser.add_argument(
+        "--serve", action="store_true", help="launch the modern web app (search from your browser)"
+    )
+    parser.add_argument(
+        "--port", type=int, default=8088, metavar="N", help="web app port for --serve (default: 8088)"
     )
     parser.add_argument("--no-save", action="store_true", help="do not write report files")
     parser.add_argument("--no-history", action="store_true", help="do not record lookup history")
@@ -110,22 +125,32 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     out_dir = Path(args.output)
     save = not args.no_save
+    pdf = bool(args.pdf)
     history = make_history(args)
     try:
+        if args.serve:
+            from spectertrace import server
+
+            return server.run_server(port=args.port)
+        if args.gui:
+            from spectertrace import gui
+
+            return gui.run_gui()
         if args.history is not None or args.history_search is not None or args.history_clear:
             return _dispatch_history(args)
         if args.ip is not None:
-            runners.run_ip(args.ip, out_dir=out_dir, save=save, history=history)
+            runners.run_ip(args.ip, out_dir=out_dir, save=save, pdf=pdf, history=history)
         elif args.phone is not None:
             runners.run_phone(
-                args.phone, out_dir=out_dir, save=save, region=args.region, history=history
+                args.phone, out_dir=out_dir, save=save, pdf=pdf, region=args.region,
+                history=history,
             )
         elif args.username is not None:
-            runners.run_username(args.username, out_dir=out_dir, save=save, history=history)
+            runners.run_username(args.username, out_dir=out_dir, save=save, pdf=pdf, history=history)
         elif args.email is not None:
-            runners.run_email(args.email, out_dir=out_dir, save=save, history=history)
+            runners.run_email(args.email, out_dir=out_dir, save=save, pdf=pdf, history=history)
         elif args.your_ip:
-            runners.run_your_ip(out_dir=out_dir, save=save, history=history)
+            runners.run_your_ip(out_dir=out_dir, save=save, pdf=pdf, history=history)
         elif args.batch_ip:
             return batch.run(
                 "ip", args.batch_ip, out_dir=out_dir, save=save, region=args.region,

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from ghosttrack.errors import InvalidTargetError
-from ghosttrack.trackers import phone
+from spectertrace.errors import InvalidTargetError
+from spectertrace.trackers import phone
 
 
 def test_indian_mobile_e164():

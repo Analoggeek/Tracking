@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ghosttrack import config
+from spectertrace import config
 
 
 def test_load_env_parses_file(tmp_path):

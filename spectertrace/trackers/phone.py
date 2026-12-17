@@ -5,8 +5,8 @@ from __future__ import annotations
 import phonenumbers
 from phonenumbers import NumberParseException, PhoneNumberType, carrier, geocoder, timezone
 
-from ghosttrack import config
-from ghosttrack.errors import InvalidTargetError
+from spectertrace import config
+from spectertrace.errors import InvalidTargetError
 
 _LINE_TYPES = {
     PhoneNumberType.MOBILE: "Mobile",

@@ -1,5 +1,7 @@
-# GhostTrack runtime dependencies (pinned for reproducible installs)
+# SpecterTrace runtime dependencies (pinned for reproducible installs)
 requests==2.34.2
 phonenumbers==9.0.45
 dnspython==2.8.0
+flask==3.1.3
+fpdf2==2.8.3
 colorama==0.4.6 ; sys_platform == "win32"

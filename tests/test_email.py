@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from ghosttrack import config
-from ghosttrack.errors import InvalidTargetError
-from ghosttrack.trackers import email
+from spectertrace import config
+from spectertrace.errors import InvalidTargetError
+from spectertrace.trackers import email
 
 
 class _Resp:

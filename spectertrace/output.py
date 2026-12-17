@@ -122,6 +122,17 @@ def print_ip(data: dict) -> None:
     private = data.get("private")
     if private is not None:
         _pair("Private IP", private, "ye")
+    rdap = data.get("rdap")
+    if isinstance(rdap, dict):
+        if rdap.get("error"):
+            _pair("RDAP", rdap.get("error"), "ye")
+        else:
+            _pair("RDAP handle", rdap.get("handle"), "cy")
+            _pair("RDAP name", rdap.get("name"), "cy")
+            _pair("RDAP range", f"{rdap.get('start_address')} - {rdap.get('end_address')}", "cy")
+            emails = rdap.get("abuse_emails") or []
+            if emails:
+                _pair("Abuse contact", ", ".join(emails), "re")
 
 
 def print_phone(data: dict) -> None:
@@ -190,6 +201,25 @@ def print_email(data: dict) -> None:
         _pair("Breaches", f"skipped ({data.get('breach_note', 'n/a')})", "ye")
     if data.get("breach_note") and isinstance(breaches, list):
         _pair("Breach note", data.get("breach_note"), "ye")
+    gravatar = data.get("gravatar")
+    if isinstance(gravatar, dict):
+        if gravatar.get("found"):
+            _pair("Gravatar", f"yes — {gravatar.get('display_name') or gravatar.get('profile_url')}", "cy")
+            if gravatar.get("location"):
+                _pair("Gravatar loc", gravatar.get("location"), "gr")
+        elif gravatar.get("found") is False:
+            _pair("Gravatar", "no profile for this email", "gr")
+        else:
+            _pair("Gravatar", gravatar.get("error", "unavailable"), "ye")
+
+
+def print_links(data: dict) -> None:
+    links = data.get("osint_links") or []
+    if not links:
+        return
+    print(f"\n {C.wh('==========')}{C.mage('OSINT SEARCH LINKS')}{C.wh('==========')}")
+    for link in links:
+        print(f" {C.wh('[')} {C.cy('+')} {C.wh(']')} {link.get('label')}: {C.blu(link.get('url'))}")
 
 
 def print_history(rows: list, heading: str = " HISTORY ") -> None:

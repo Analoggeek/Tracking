@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ghosttrack import output
-from ghosttrack.errors import InvalidTargetError, TrackerError
-from ghosttrack.history import History
-from ghosttrack.trackers import email, ip, phone, username
+from spectertrace import engine, output
+from spectertrace.errors import InvalidTargetError, TrackerError
+from spectertrace.history import History
 
 _KINDS = ("ip", "phone", "username", "email")
 
@@ -28,13 +27,7 @@ def read_targets(path: str | Path) -> list[str]:
 
 
 def _run_one(kind: str, target: str, *, region: str | None) -> dict:
-    if kind == "ip":
-        return ip.lookup(target, with_rdns=False)
-    if kind == "phone":
-        return phone.lookup(target, region=region)
-    if kind == "email":
-        return {"target": target, "email": email.lookup(target)}
-    return {"target": target, "results": username.lookup(target)}
+    return engine.lookup(kind, target, region=region, deep=False)
 
 
 def _row_label(kind: str, record: dict) -> str:
@@ -45,10 +38,9 @@ def _row_label(kind: str, record: dict) -> str:
     if kind == "phone":
         return f"{record.get('location', 'N/A')} ({record.get('line_type', 'N/A')})"
     if kind == "email":
-        data = record.get("email", {})
-        label = f"{data.get('domain', '?')}: {len(data.get('mx_servers') or [])} MX"
-        if isinstance(data.get("breaches"), list) and data["breaches"]:
-            label += f", {len(data['breaches'])} breaches"
+        label = f"{record.get('domain', '?')}: {len(record.get('mx_servers') or [])} MX"
+        if isinstance(record.get("breaches"), list) and record["breaches"]:
+            label += f", {len(record['breaches'])} breaches"
         return label
     results = record.get("results", [])
     found = sum(1 for row in results if row.get("status") == "found")
