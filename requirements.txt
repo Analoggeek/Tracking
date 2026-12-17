@@ -1,2 +1,4 @@
-requests
-phonenumbers
+# GhostTrack runtime dependencies (pinned for reproducible installs)
+requests==2.34.2
+phonenumbers==9.0.45
+colorama==0.4.6 ; sys_platform == "win32"
