@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Analoggeek/Tracking/actions/workflows/ci.yml/badge.svg)](https://github.com/Analoggeek/Tracking/actions/workflows/ci.yml)
 
-OSINT / information-gathering tool to look up **IP addresses**, **phone numbers** and **usernames**.
+OSINT / information-gathering tool to look up **IP addresses**, **phone numbers**, **usernames** and **email addresses** — with a searchable lookup history.
 
 <img src="https://github.com/HunxByts/GhostTrack/blob/main/asset/bn.png"/>
 
@@ -27,17 +27,21 @@ The single 315-line script was reworked into a tested, modular package:
 | Phone tracker | default region hardcoded to Indonesia | default region `IN` (configurable `--region`), no parse crashes |
 | Username scan | 24 sequential requests, no User-Agent, dead sites | **parallel** (12 workers), browser UA, dead/duplicate sites removed + Reddit, Steam, Spotify, GitLab, npm, dev.to, Keybase… |
 | Results | printed then lost | saved as **JSON/CSV reports** in `results/` |
-| Batch mode | none | `--batch-ip / --batch-phone / --batch-username` from a file |
-| Scripting | interactive only | full CLI (`--ip`, `--phone`, `--username`, `--your-ip`, `--no-save`, `--no-color`) |
-| Quality | no tests, unpinned deps | **51 tests**, ruff lint, GitHub Actions CI, pinned requirements |
+| History | none | **SQLite lookup history** — review, search, clear (`--history`) |
+| Batch mode | none | `--batch-ip / --batch-phone / --batch-username / --batch-email` from a file |
+| Scripting | interactive only | full CLI (`--ip`, `--phone`, `--username`, `--email`, `--your-ip`, `--no-save`, `--no-color`) |
+| API keys | none | optional **`.env`** keys: `IPINFO_TOKEN`, `HIBP_API_KEY` (see `.env.example`) |
+| Quality | no tests, unpinned deps | **87 tests**, ruff lint, GitHub Actions CI, pinned requirements |
 
 ## Features
 
-1. **IP Tracker** — country, city, region, coordinates + Google Maps link, ASN/ORG/ISP, timezone, reverse DNS (via ipwho.is with ipapi.co fallback)
+1. **IP Tracker** — country, city, region, coordinates + Google Maps link, ASN/ORG/ISP, timezone, reverse DNS (ipwho.is → ipapi.co fallback, plus ipinfo.io when `IPINFO_TOKEN` is set)
 2. **Show Your IP** — your public IP via ipify, with geolocation
 3. **Phone Number Tracker** — validation, carrier, line type, region, timezone, E.164/international formats (offline, via libphonenumber)
 4. **Username Tracker** — parallel availability scan across ~30 platforms
-5. **Batch mode** — process a whole file of targets, export JSON **and** CSV
+5. **Email Tracker** — syntax, provider, disposable-domain check, **MX records** (real DNS), and **breach lookup** via Have I Been Pwned when `HIBP_API_KEY` is set
+6. **History** — every lookup (ok or error) is recorded in `results/history.db`; view/search/clear from menu or CLI
+7. **Batch mode** — process a whole file of targets, export JSON **and** CSV
 
 ## Installation
 
@@ -74,17 +78,35 @@ python3 GhostTR.py --your-ip                    # show + locate your own IP
 python3 GhostTR.py --phone +919876543210        # analyse a phone number
 python3 GhostTR.py --phone 9876543210 --region IN
 python3 GhostTR.py --username octocat           # scan social platforms
+python3 GhostTR.py --email someone@gmail.com    # email: MX, provider, breaches
 python3 GhostTR.py --ip 1.1.1.1 --no-save       # don't write a report file
 python3 GhostTR.py --help                       # all options
 ```
+
+### History
+```bash
+python3 GhostTR.py --history                    # 10 most recent lookups
+python3 GhostTR.py --history 50                 # last 50
+python3 GhostTR.py --history-search 8.8.8.8     # search targets + payloads
+python3 GhostTR.py --history-clear              # wipe the history DB
+python3 GhostTR.py --no-history                 # don't record this run
+```
+
+### Optional API keys (`.env`)
+```bash
+cp .env.example .env      # then fill in what you need — .env is git-ignored
+```
+- `IPINFO_TOKEN` — promotes ipinfo.io to the first IP geolocation source
+- `HIBP_API_KEY` — enables breach lookups in the email tracker
 
 ### Batch mode
 ```bash
 # targets.txt: one target per line, '#' starts a comment
 python3 GhostTR.py --batch-ip targets.txt --output results
 python3 GhostTR.py --batch-username handles.txt
+python3 GhostTR.py --batch-email emails.txt
 ```
-Reports land in `results/` as timestamped `.json` (plus `.csv` for batches).
+Reports land in `results/` as timestamped `.json` (plus `.csv` for batches); the history DB lives next to them (`results/history.db`).
 
 ## Phone tracker menu
 
@@ -102,20 +124,23 @@ On the IP Track menu you can combo with the [Seeker](https://github.com/thewhite
 
 ```
 GhostTR.py               # launcher (keeps the classic entry point)
+.env.example             # optional API keys template (copy to .env)
 ghosttrack/
 ├── cli.py               # argparse entry point
 ├── menu.py              # interactive menu loop
-├── runners.py           # lookup → print → save pipeline
+├── runners.py           # lookup → print → save + history pipeline
 ├── batch.py             # batch file processing
+├── history.py           # SQLite lookup history
 ├── output.py            # colours, presenters, JSON/CSV export
-├── config.py            # timeouts, region, user agent
+├── config.py            # timeouts, region, .env loader, API keys
 ├── errors.py            # TrackerError hierarchy
 ├── banner.py            # ASCII banners
 └── trackers/
     ├── ip.py            # geolocation + reverse DNS
     ├── phone.py         # libphonenumber analysis
-    └── username.py      # parallel platform scan
-tests/                   # 51 pytest tests (all network mocked)
+    ├── username.py      # parallel platform scan
+    └── email.py         # MX + disposable + HIBP breach check
+tests/                   # 87 pytest tests (all network mocked)
 .github/workflows/ci.yml # ruff + pytest on 3.10/3.11/3.12
 ```
 

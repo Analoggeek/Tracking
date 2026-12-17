@@ -35,7 +35,7 @@ def test_mutually_exclusive_targets():
 def test_ip_flag_success(monkeypatch, tmp_path):
     fake = {"ip": "8.8.8.8", "country": "United States", "city": "Mountain View"}
     monkeypatch.setattr("ghosttrack.trackers.ip.lookup", lambda *a, **k: fake)
-    code = main(["--ip", "8.8.8.8", "--no-save", "--no-color", "--output", str(tmp_path)])
+    code = main(["--ip", "8.8.8.8", "--no-save", "--no-history", "--no-color", "--output", str(tmp_path)])
     assert code == 0
     assert list(tmp_path.iterdir()) == []
 
@@ -45,12 +45,12 @@ def test_ip_flag_network_error_returns_1(monkeypatch):
         raise NetworkError("all sources down")
 
     monkeypatch.setattr("ghosttrack.trackers.ip.lookup", _fail)
-    assert main(["--ip", "8.8.8.8", "--no-save", "--no-color"]) == 1
+    assert main(["--ip", "8.8.8.8", "--no-save", "--no-history", "--no-color"]) == 1
 
 
 def test_invalid_ip_input_returns_1():
     # validation happens before any network I/O
-    assert main(["--ip", "999.1.1.1", "--no-save", "--no-color"]) == 1
+    assert main(["--ip", "999.1.1.1", "--no-save", "--no-history", "--no-color"]) == 1
 
 
 def test_phone_flag_writes_report(monkeypatch, tmp_path):
@@ -114,6 +114,82 @@ def test_batch_all_failed_returns_1(monkeypatch, tmp_path):
     assert code == 1
 
 
+# --- email + history CLI ---------------------------------------------------
+
+def test_email_flag(monkeypatch, tmp_path):
+    fake = {
+        "input": "a@b.com", "domain": "b.com", "provider": "Custom / corporate domain",
+        "disposable": False, "mx_servers": ["mail.b.com"], "has_mx": True, "mx_note": "",
+        "breaches": None, "breach_count": None, "breach_note": "HIBP_API_KEY not set",
+        "syntax_valid": True,
+    }
+    monkeypatch.setattr("ghosttrack.trackers.email.lookup", lambda *a, **k: fake)
+    code = main(["--email", "a@b.com", "--no-save", "--no-color", "--output", str(tmp_path)])
+    assert code == 0
+
+
+def test_invalid_email_returns_1(tmp_path):
+    code = main(
+        ["--email", "not-an-email", "--no-save", "--no-history", "--no-color",
+         "--output", str(tmp_path)]
+    )
+    assert code == 1
+
+
+def test_batch_email(monkeypatch, tmp_path):
+    targets = tmp_path / "emails.txt"
+    targets.write_text("a@b.com\nbroken@@x\n")
+
+    def fake_lookup(value, **kwargs):
+        if value == "broken@@x":
+            raise InvalidTargetError("bad email")
+        return {"input": value, "domain": "b.com", "mx_servers": ["m"], "breaches": []}
+
+    monkeypatch.setattr("ghosttrack.trackers.email.lookup", fake_lookup)
+    out_dir = tmp_path / "out"
+    code = main(["--batch-email", str(targets), "--no-color", "--output", str(out_dir)])
+    assert code == 0
+    assert list(out_dir.glob("batch_email_*.json"))
+    assert list(out_dir.glob("batch_email_*.csv"))
+
+
+def test_lookup_is_recorded_and_viewable(tmp_path, capsys):
+    out = tmp_path / "out"
+    code = main(["--phone", "+919876543210", "--no-save", "--no-color", "--output", str(out)])
+    assert code == 0
+    assert (out / "history.db").exists()
+
+    code = main(["--history", "--output", str(out), "--no-color"])
+    assert code == 0
+    captured = capsys.readouterr().out
+    assert "+919876543210" in captured
+
+
+def test_no_history_flag_skips_db(tmp_path):
+    out = tmp_path / "out"
+    code = main(
+        ["--phone", "+919876543210", "--no-save", "--no-history", "--no-color",
+         "--output", str(out)]
+    )
+    assert code == 0
+    assert not (out / "history.db").exists()
+
+
+def test_history_search_and_clear(tmp_path, capsys):
+    out = tmp_path / "out"
+    main(["--phone", "+919876543210", "--no-save", "--no-color", "--output", str(out)])
+    capsys.readouterr()
+
+    assert main(["--history-search", "919876", "--output", str(out), "--no-color"]) == 0
+    assert "+919876543210" in capsys.readouterr().out
+
+    assert main(["--history-clear", "--output", str(out), "--no-color"]) == 0
+    assert "Cleared 1" in capsys.readouterr().out
+
+    assert main(["--history", "--output", str(out), "--no-color"]) == 0
+    assert "No history yet" in capsys.readouterr().out
+
+
 # --- interactive menu ------------------------------------------------------
 
 def _menu_opts(argv):
@@ -143,6 +219,15 @@ def test_menu_invalid_choice_does_not_hang(monkeypatch):
     code = menu.run_menu(_menu_opts(["--no-save", "--no-color"]))
     assert code == 0
     assert len(ran) == 1
+
+
+def test_menu_history_option(monkeypatch, tmp_path):
+    inputs = iter(["7", "", "0"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(inputs))
+    from ghosttrack import menu
+
+    code = menu.run_menu(_menu_opts(["--output", str(tmp_path), "--no-color"]))
+    assert code == 0
 
 
 def test_menu_tracker_error_returns_to_menu(monkeypatch):

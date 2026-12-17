@@ -164,6 +164,50 @@ def print_username(username: str, results: list) -> None:
     print(f"\n {C.wh('Summary:')}{C.gr(summary)}")
 
 
+def print_email(data: dict) -> None:
+    _header(" SHOW INFORMATION EMAIL ")
+    _pair("Input", data.get("input"), "gr")
+    _pair("Domain", data.get("domain"), "gr")
+    _pair("Provider", data.get("provider"), "gr")
+    _pair("Disposable", data.get("disposable"), "ye" if data.get("disposable") else "gr")
+    _pair("Syntax valid", data.get("syntax_valid"), "gr")
+    mx_servers = data.get("mx_servers") or []
+    _pair("Has MX", data.get("has_mx"), "gr")
+    if mx_servers:
+        for index, host in enumerate(mx_servers, start=1):
+            _pair(f"MX {index}", host, "cy")
+    if data.get("mx_note"):
+        _pair("MX note", data.get("mx_note"), "ye")
+    breaches = data.get("breaches")
+    if isinstance(breaches, list):
+        if breaches:
+            _pair("Breaches", f"{len(breaches)} found", "re")
+            for name in breaches:
+                _pair("", name, "re")
+        else:
+            _pair("Breaches", "none found", "gr")
+    elif breaches is None:
+        _pair("Breaches", f"skipped ({data.get('breach_note', 'n/a')})", "ye")
+    if data.get("breach_note") and isinstance(breaches, list):
+        _pair("Breach note", data.get("breach_note"), "ye")
+
+
+def print_history(rows: list, heading: str = " HISTORY ") -> None:
+    _header(heading)
+    if not rows:
+        print(f"\n {C.ye('No history yet — run some lookups first.')}")
+        return
+    print()
+    for row in rows:
+        status = str(row.get("status", ""))
+        mark = C.gr("ok") if status == "ok" else C.re(status or "?")
+        kind = str(row.get("kind", "")).ljust(9)
+        print(
+            f" {C.bl(row.get('ts', ''))} {C.cy(kind)} {mark} "
+            f"{C.wh(row.get('target', ''))} {C.wh('—')} {C.gr(row.get('summary', ''))}"
+        )
+
+
 def print_your_ip(ip_text: str, geo: dict | None, geo_error: str | None) -> None:
     _header(" SHOW INFORMATION YOUR IP ")
     _pair("Your IP", ip_text, "cy")

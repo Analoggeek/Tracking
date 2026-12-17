@@ -144,6 +144,37 @@ def test_lookup_rejects_empty_payload(monkeypatch):
         ip.lookup("8.8.8.8", with_rdns=False)
 
 
+def test_ipinfo_token_promoted_to_first_source(monkeypatch):
+    from ghosttrack import config
+
+    INFO_PAYLOAD = {
+        "ip": "8.8.8.8",
+        "hostname": "dns.google",
+        "city": "Mountain View",
+        "region": "California",
+        "country": "US",
+        "loc": "37.3860517,-122.0838511",
+        "org": "AS15169 Google LLC",
+        "timezone": "America/Los_Angeles",
+    }
+    urls = []
+
+    def fake_fetch(url, timeout):
+        urls.append(url)
+        return INFO_PAYLOAD
+
+    monkeypatch.setattr(config, "get_api_key", lambda name, environ=None: "TOKEN123")
+    monkeypatch.setattr(ip, "_fetch", fake_fetch)
+    result = ip.lookup("8.8.8.8", with_rdns=False)
+
+    assert urls[0].startswith("https://ipinfo.io/8.8.8.8/json?token=TOKEN123")
+    assert result["source"] == "ipinfo.io"
+    assert result["latitude"] == pytest.approx(37.3860517)
+    assert result["country_code"] == "US"
+    assert result["domain"] == "dns.google"
+    assert result["org"] == "AS15169 Google LLC"
+
+
 def test_maps_link_precision_kept():
     link = ip.maps_link(37.3860517, -122.0838511, zoom=15)
     assert link == "https://www.google.com/maps/@37.3860517,-122.0838511,15z"

@@ -5,4 +5,4 @@ This edition adds a proper package structure, error handling, timeouts,
 parallel lookups, result export, batch mode, tests and CI.
 """
 
-__version__ = "3.0.0"
+__version__ = "3.1.0"
